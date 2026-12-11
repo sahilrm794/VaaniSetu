@@ -5,8 +5,8 @@ import sqlite3
 import logging
 from typing import List, Dict, Optional, Any
 from functools import lru_cache
-from foodjoint_agent.db.db_utils import get_connection
-from foodjoint_agent.utils.fuzzy_search import fuzzy_match, get_best_match
+from vaanisetu.db.db_utils import get_connection
+from vaanisetu.utils.fuzzy_search import fuzzy_match, get_best_match
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,8 @@ class ProductManager:
         category: str,
         price_min: Optional[float] = None,
         price_max: Optional[float] = None,
-        limit: int = 10
+        limit: int = 10,
+        query: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         """
         Search products by category with optional price range
@@ -85,21 +86,24 @@ class ProductManager:
 
         try:
             # Build query
-            query = "SELECT * FROM products WHERE category = ?"
+            sql = "SELECT * FROM products WHERE category = ? COLLATE NOCASE"
             params = [category]
+            if query:
+                sql += " AND product_name LIKE ?"
+                params.append(f"%{query}%")
 
             if price_min is not None:
-                query += " AND price >= ?"
+                sql += " AND price >= ?"
                 params.append(price_min)
 
             if price_max is not None:
-                query += " AND price <= ?"
+                sql += " AND price <= ?"
                 params.append(price_max)
 
-            query += " ORDER BY rating DESC, review_count DESC LIMIT ?"
+            sql += " ORDER BY rating DESC, review_count DESC LIMIT ?"
             params.append(limit)
 
-            cursor.execute(query, params)
+            cursor.execute(sql, params)
             rows = cursor.fetchall()
 
             return [dict(row) for row in rows]

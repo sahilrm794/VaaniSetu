@@ -5,8 +5,8 @@ import sqlite3
 import logging
 from typing import List, Dict, Optional, Any
 from datetime import datetime
-from foodjoint_agent.db.db_utils import get_connection
-from foodjoint_agent.utils.validators import is_within_return_window, can_cancel_order, can_return_order
+from vaanisetu.db.db_utils import get_connection
+from vaanisetu.utils.validators import is_within_return_window, can_cancel_order, can_return_order
 
 logger = logging.getLogger(__name__)
 
@@ -131,9 +131,11 @@ class OrderManager:
             cursor.execute("""
                 UPDATE orders
                 SET order_status = 'Cancelled'
-                WHERE order_id = ?
+                WHERE order_id = ? AND order_status = 'Placed'
             """, (order_id,))
 
+            if cursor.rowcount != 1:
+                return {'success': False, 'message': f'Order {order_id} is no longer eligible for cancellation.'}
             conn.commit()
 
             return {
@@ -178,11 +180,16 @@ class OrderManager:
                 "message": f"Returns can only be initiated for delivered orders. Your order status is '{order['order_status']}'."
             }
 
-        # Check return window (30 days)
-        if not is_within_return_window(order["order_date"], days=30):
+        # Eligibility is measured from delivery, not the order date.
+        if not order["delivery_date"]:
             return {
                 "success": False,
-                "message": f"Return window has expired. Returns must be initiated within 30 days of delivery. Your order was placed on {order['order_date']}."
+                "message": "The delivery date is unavailable, so the return window cannot be verified. Please contact customer support."
+            }
+        if not is_within_return_window(order["delivery_date"], days=30):
+            return {
+                "success": False,
+                "message": "The return window has expired or the delivery date is invalid. Returns must be requested within 30 days of delivery."
             }
 
         # Check if product is in order
@@ -216,10 +223,15 @@ class OrderManager:
                     "message": f"{product['product_name']} is not eligible for return due to hygiene and safety reasons (personal care, consumables, or digital downloads)."
                 }
 
-            # Return is eligible
+            cursor.execute(
+                "INSERT INTO return_requests (order_id, product_id, reason) VALUES (?, ?, ?)",
+                (order_id, product_id, reason),
+            )
+            request_id = cursor.lastrowid
+            conn.commit()
             return {
                 "success": True,
-                "message": f"Return initiated for {product['product_name']} from order {order_id}. Reason: {reason}. You will receive a return authorization email with shipping instructions. Refund will be processed within 7-10 business days after the item passes inspection."
+                "message": f"Return request {request_id} for {product['product_name']} was recorded and is pending review."
             }
 
         except Exception as e:

@@ -35,7 +35,6 @@ env/
 *.db
 *.sqlite
 *.sqlite3
-database/orders.db
 
 # IDE
 .idea/
@@ -66,10 +65,11 @@ htmlcov/
 # Jupyter
 .ipynb_checkpoints/
 
-# Streamlit
-.streamlit/
-
 # Misc
 *.bak
 *.tmp
 *.temp
+
+info.md
+tests/
+understand.md

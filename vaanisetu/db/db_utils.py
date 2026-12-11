@@ -1,6 +1,7 @@
 """
 Database utilities for SQLite operations
 """
+import os
 import sqlite3
 import logging
 from pathlib import Path
@@ -10,11 +11,11 @@ logger = logging.getLogger(__name__)
 
 # Database path
 DB_DIR = Path(__file__).parent.parent.parent / "database"
-DB_PATH = DB_DIR / "ecommerce.db"
+DB_PATH = Path(os.environ.get("VAANISETU_DB_PATH", DB_DIR / "ecommerce.db"))
 
 def get_connection() -> sqlite3.Connection:
     """Get database connection with row factory"""
-    DB_DIR.mkdir(parents=True, exist_ok=True)
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(DB_PATH))
     conn.row_factory = sqlite3.Row
     return conn
@@ -102,6 +103,18 @@ def initialize_database():
             )
         """)
 
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS return_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id TEXT NOT NULL,
+                product_id TEXT NOT NULL,
+                reason TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                status TEXT NOT NULL DEFAULT 'Pending review',
+                FOREIGN KEY (order_id) REFERENCES orders(order_id),
+                FOREIGN KEY (product_id) REFERENCES products(product_id)
+            )
+        """)
         conn.commit()
         logger.info("Database initialized successfully")
 

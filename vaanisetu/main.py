@@ -7,7 +7,7 @@ tool calls and significantly reducing latency.
 
 Key features:
 - Policies pre-loaded into context at session start
-- 13 customer support tools for products, orders, and FAQs
+- 12 customer support tools for products, orders, and FAQs
 - No tool calls needed for policy questions
 - Faster responses for policy-related questions
 """
@@ -59,11 +59,8 @@ def _env_flag(name: str, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
-app = FastAPI(title="E-commerce Voice Agent (CAG)")
+app = FastAPI(title="VaaniSetu Voice Support")
 
-@app.on_event("startup")
-def on_startup():
-    Base.metadata.create_all(bind=engine)
 website_files_path = Path(__file__).parent / "website"
 app.mount("/static", StaticFiles(directory=website_files_path / "static"), name="static")
 templates = Jinja2Templates(directory=website_files_path / "templates")
@@ -283,7 +280,7 @@ def _build_live_config(voice_name: Optional[str], use_client_vad: bool) -> dict[
         "realtime_input_config": realtime_input_config,
         "tools": [{"function_declarations": tool_declarations}],
         # Thoughts made the model narrate adds without actually calling tools on multi-item requests.
-        # Disable them to keep the model on the cart/order tool path.
+        # Disable them to keep the model on the customer support tool path.
         "thinking_config": {"include_thoughts": False},
     }
     if voice_name:
@@ -513,37 +510,6 @@ async def healthcheck() -> JSONResponse:
     return JSONResponse({"status": "ok", "architecture": "CAG"})
 
 
-@app.get("/orders", response_class=HTMLResponse)
-async def orders_page(request: Request) -> HTMLResponse:
-    """Orders dashboard page."""
-    return templates.TemplateResponse("orders.html", {"request": request})
-
-
-@app.get("/api/orders", response_class=JSONResponse)
-async def api_get_orders() -> JSONResponse:
-    """Get all orders with stats."""
-    orders = get_all_orders(limit=100)
-    total_orders = len(orders)
-    total_revenue = sum(o.get("total_amount", 0) for o in orders)
-    avg_order = total_revenue / total_orders if total_orders > 0 else 0
-
-    return JSONResponse({
-        "orders": orders,
-        "total_orders": total_orders,
-        "total_revenue": round(total_revenue, 2),
-        "avg_order": round(avg_order, 2),
-    })
-
-
-@app.get("/api/orders/{order_id}", response_class=JSONResponse)
-async def api_get_order(order_id: str) -> JSONResponse:
-    """Get a specific order by ID."""
-    order = get_order(order_id)
-    if not order:
-        return JSONResponse({"error": "Order not found"}, status_code=404)
-    return JSONResponse(order)
-
-
 def _build_tool_handlers(session: SessionManager) -> dict[str, Any]:
     """
     Build tool handlers - CAG version with e-commerce customer support tools.
@@ -648,7 +614,12 @@ async def _forward_client_audio(
         except json.JSONDecodeError:
             continue
 
-        if payload.get("type") == "text":
+        if payload.get("type") == "vad" and use_client_vad:
+            if payload.get("state") == "start":
+                await session.send_realtime_input(activity_start=types.ActivityStart())
+            elif payload.get("state") == "end":
+                await session.send_realtime_input(activity_end=types.ActivityEnd())
+        elif payload.get("type") == "text":
             text = payload.get("text", "")
             if text:
                 logger.info(f"Received text input: {text}")
@@ -807,6 +778,7 @@ async def handle_session(websocket: WebSocket) -> None:
     if not api_key:
         logger.error("GEMINI_API_KEY not set in environment")
         await _send_json(websocket, {"type": "error", "message": "Server configuration error: API key not set"})
+        await websocket.close(code=1011)
         return
 
     client = genai.Client(api_key=api_key)
@@ -834,11 +806,13 @@ async def handle_session(websocket: WebSocket) -> None:
 
             done, pending = await asyncio.wait(
                 {send_task, receive_task},
-                return_when=asyncio.FIRST_EXCEPTION,
+                return_when=asyncio.FIRST_COMPLETED,
             )
 
             for task in pending:
                 task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
 
             filler_task = state.get("filler_task")
             if filler_task and not filler_task.done():

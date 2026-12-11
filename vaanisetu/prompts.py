@@ -2,7 +2,7 @@
 System Prompts for E-commerce Voice Agent
 Includes CAG (Cache-Augmented Generation) with embedded policies
 """
-from foodjoint_agent.cag_builder import build_cag_context
+from vaanisetu.cag_builder import build_cag_context
 
 # Role definition
 ROLE_DEFINITION = """

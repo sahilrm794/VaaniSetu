@@ -4,8 +4,8 @@ FAQ Manager - Handle FAQ operations
 import sqlite3
 import logging
 from typing import List, Dict, Any
-from foodjoint_agent.db.db_utils import get_connection
-from foodjoint_agent.utils.fuzzy_search import fuzzy_match
+from vaanisetu.db.db_utils import get_connection
+from vaanisetu.utils.fuzzy_search import fuzzy_match
 
 logger = logging.getLogger(__name__)
 

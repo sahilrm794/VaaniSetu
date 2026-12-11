@@ -38,7 +38,7 @@ def is_within_return_window(order_date: str, days: int = 30) -> bool:
         order_datetime = datetime.strptime(order_date, "%Y-%m-%d")
         today = datetime.now()
         days_since_order = (today - order_datetime).days
-        return days_since_order <= days
+        return 0 <= days_since_order <= days
     except:
         return False
 

@@ -3,10 +3,10 @@ Customer Support Tools - All tools available to the voice agent
 """
 import logging
 from typing import Optional
-from foodjoint_agent.managers.product_manager import get_product_manager
-from foodjoint_agent.managers.order_manager import get_order_manager
-from foodjoint_agent.managers.faq_manager import get_faq_manager
-from foodjoint_agent.managers.session_manager import SessionManager
+from vaanisetu.managers.product_manager import get_product_manager
+from vaanisetu.managers.order_manager import get_order_manager
+from vaanisetu.managers.faq_manager import get_faq_manager
+from vaanisetu.managers.session_manager import SessionManager
 
 logger = logging.getLogger(__name__)
 
@@ -74,12 +74,7 @@ def search_products_by_category(
         Formatted string with search results
     """
     pm = get_product_manager()
-    products = pm.search_by_category(category, price_min, price_max, limit=limit)
-
-    # If query is provided, filter products by name
-    if query and products:
-        query_lower = query.lower()
-        products = [p for p in products if query_lower in p['product_name'].lower()]
+    products = pm.search_by_category(category, price_min, price_max, limit=limit, query=query)
 
     if not products:
         price_range = ""
@@ -242,11 +237,12 @@ def track_order(order_id: str, session: Optional[SessionManager] = None) -> str:
     if order["delivery_date"]:
         delivery_info = f"\n• Expected Delivery: {order['delivery_date']}"
 
+    total = f"${order['total_amount']:.2f}" if order['total_amount'] is not None else "Unavailable"
     return f"""
 Order Status for {order_id}:
 • Status: {order['order_status']}
 • Order Date: {order['order_date']}{delivery_info}
-• Total Amount: ${order['total_amount']:.2f}
+• Total Amount: {total}
 • Customer ID: {order['customer_id']}
 
 Items Ordered:
@@ -284,10 +280,11 @@ def get_customer_orders(customer_id: str, limit: int = 5, session: Optional[Sess
         items_count = len(order["items"])
         items_preview = order["items"][0]["product_name"] if items_count == 1 else f"{items_count} items"
 
+        total = f"${order['total_amount']:.2f}" if order['total_amount'] is not None else "Unavailable"
         lines.append(
             f"{idx}. Order {order['order_id']}\n"
             f"   Status: {order['order_status']} | Date: {order['order_date']}\n"
-            f"   Total: ${order['total_amount']:.2f} | Items: {items_preview}"
+            f"   Total: {total} | Items: {items_preview}"
         )
 
     return "\n".join(lines)

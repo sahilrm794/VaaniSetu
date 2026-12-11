@@ -1,59 +1,17 @@
-# E-commerce Voice Agent 
+# VaaniSetu voice support
 
-A voice-powered e-commerce customer support assistant built with Google's Gemini Live audio API. Uses Cache-Augmented Generation (CAG) architecture for instant policy responses.
+VaaniSetu is a FastAPI and Gemini Live voice assistant for product questions, order tracking, cancellation and return requests. See [understand.md](understand.md) for setup, architecture, execution flow and file responsibilities.
 
-## Features
-
-- **Voice Customer Support** - Natural conversation with real-time speech recognition
-- **CAG Architecture** - Company policies embedded in context for zero-latency policy queries
-- **Modern UI** - Clean, responsive web interface (inherited from FoodJoint)
-- **Product Search** - Search by name or category with fuzzy matching
-- **Order Management** - Track orders, cancel orders (policy-aware), initiate returns
-- **FAQ Support** - Search across 750+ product FAQs
-- **13 Specialized Tools** - Product search, order tracking, cancellations, returns
-
-## Dataset
-
-- **125 Products** across 5 categories (Electronics, Clothing, Home & Kitchen, Beauty & Personal Care, Sports & Fitness)
-- **100 Orders** with various statuses
-- **750+ FAQs** (6 per product)
-- **Company Policies** (return, refund, cancellation - embedded in CAG)
-
-## Quick Start
-
-### 1. Install Dependencies
-
-```bash
-cd FoodJoint
-pip install -r requirements.txt
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.sample .env  # Only if .env does not already exist; add GEMINI_API_KEY
+python -m vaanisetu.seed_data  # Once, only for a new empty database
+python -m uvicorn vaanisetu.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### 2. Configure Environment
-
-The `.env` file should already be configured with your Gemini API key from the FoodJoint setup.
-
-If not, edit `.env`:
-
-```env
-GEMINI_API_KEY=your_api_key_here
-```
-
-### 3. Run the Voice Agent
-
-```bash
-uvicorn foodjoint_agent.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Open http://localhost:8000 in your browser.
-
-## How It Works
-
-1. **User speaks** → Audio captured at 16kHz PCM
-2. **WebSocket** → Audio streamed to server (same as FoodJoint)
-3. **Gemini Live** → Real-time speech-to-text + response generation (same as FoodJoint)
-4. **CAG** → Policy queries answered instantly from embedded context
-5. **Tools** → Product/order operations executed via function calls
-6. **Response** → Audio played back at 24kHz (same as FoodJoint)
+Open http://127.0.0.1:8000, allow microphone access and click the microphone. The bundled datasets are examples. The seeder refuses to overwrite a nonempty database. This is a local demonstration and does not authenticate customers or send emails.
 
 ## Customer Support Tools
 
@@ -94,15 +52,6 @@ Open http://localhost:8000 in your browser.
 - "Can I return product P1001 from my order?"
 - "What's your return policy?"
 
-## Tech Stack
-
-- **Backend**: FastAPI, Uvicorn, SQLite (same as FoodJoint)
-- **AI**: Google Gemini Live (native audio) (same as FoodJoint)
-- **Frontend**: HTML5, CSS3, JavaScript (inherited from FoodJoint)
-- **Audio**: Web Audio API, PCM 16-bit (same as FoodJoint)
-- **Search**: Rapidfuzz for fuzzy matching
-- **Database**: SQLite with indexed queries
-
 ## Configuration Options
 
 | Variable | Default | Description |
@@ -111,26 +60,3 @@ Open http://localhost:8000 in your browser.
 | `GEMINI_LIVE_MODEL` | `gemini-2.5-flash-native-audio-preview-09-2025` | Gemini model |
 | `GEMINI_LIVE_VOICE` | `Kore` | Voice preset |
 | `GEMINI_LIVE_USE_CLIENT_VAD` | `false` | Use client-side voice detection |
-
-## Architecture Highlights
-
-**What Changed from FoodJoint:**
-- ✅ Replaced menu management with product catalog (125 products)
-- ✅ Replaced cart operations with customer support tools
-- ✅ Replaced menu CAG with policy CAG (return/refund policies)
-- ✅ Added fuzzy search for products
-- ✅ Added order tracking and management
-- ✅ Added FAQ search functionality
-
-**What Stayed the Same (Working Components):**
-- ✅ WebSocket infrastructure
-- ✅ Gemini Live API integration
-- ✅ Audio streaming (16kHz input, 24kHz output)
-- ✅ Filler audio generation
-- ✅ Concurrent tool execution
-- ✅ Session management structure
-- ✅ Web UI and frontend
-
-## License
-
-MIT (inherited from FoodJoint)

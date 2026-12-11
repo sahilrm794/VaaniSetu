@@ -545,7 +545,7 @@ const disconnect = () => {
   transcriptState.assistant.lastFinal = "";
   transcriptState.seenFinalIds.clear();
   setTranscriptEmpty();
-  setStatus("Tap to start ordering");
+  setStatus("Tap to start speaking");
   setMicActive(false);
   toggleBtn.innerHTML = ICON_IDLE;
   toggleBtn.disabled = false;
